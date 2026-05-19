@@ -1,0 +1,59 @@
+project:
+  min_fight_year: 2015
+
+elo:
+  initial_rating: 1500
+  k_factor: 32
+
+training:
+  walk_forward_val_years: [2021, 2022, 2023]
+  calibrate_on_year: 2022
+
+model:
+  lgbm_params:
+    objective: binary
+    metric: binary_logloss
+    learning_rate: 0.05
+    num_leaves: 31
+    min_child_samples: 20
+    n_estimators: 300
+    verbose: -1
+    random_state: 42
+
+features:
+  form_window: 5
+  diff_columns:
+    - diff_age_years
+    - diff_height_cm
+    - diff_reach_cm
+    - diff_wins
+    - diff_losses
+    - diff_total_fights
+    - diff_win_streak
+    - diff_win_rate_career
+    - diff_win_rate_last5
+    - diff_sig_str_land_per_min
+    - diff_sig_str_acc
+    - diff_sig_str_absorbed_per_min
+    - diff_knockdowns_per_min
+    - diff_striker_score
+    - diff_td_avg
+    - diff_td_acc
+    - diff_td_def
+    - diff_sub_att_per15
+    - diff_grappler_score
+    - diff_ko_win_rate
+    - diff_sub_win_rate
+    - diff_elo
+    - diff_layoff_days
+    - diff_control_time_per_min
+  context_columns:
+    - is_title
+    - is_5_rounds
+    - weight_class_te
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  models_dir: data/models
+  outputs_dir: outputs
