@@ -59,6 +59,8 @@ def build_fight_features(
     context_cols = cfg["features"]["context_columns"]
 
     fights = compute_elo_history(fights)
+    # ETL stores static fight-card ages; snapshots carry point-in-time ages.
+    fights = fights.drop(columns=[c for c in ("a_age", "b_age") if c in fights.columns])
     snaps = build_fighter_snapshots(fight_stats, fights)
 
     sa = _snap_for_side(fights, snaps, "a")

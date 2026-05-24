@@ -11,12 +11,21 @@ sys.path.insert(0, str(ROOT))
 import streamlit as st
 
 from src.i18n import t
+from src.predict.explain import shap_contributions
 from src.predict.predict import FightPredictor
+from src.ui.methodology import render_sidebar_reference
+from src.ui.narrative import build_prediction_narrative
 from src.viz.fight_report import generate_fight_report
 
 st.set_page_config(page_title="UFC Predictor", layout="wide")
 
-locale = st.sidebar.selectbox("Language / Язык", ["ru", "en"], format_func=lambda x: "Русский" if x == "ru" else "English")
+locale = st.sidebar.selectbox(
+    "Language / Язык",
+    ["ru", "en"],
+    format_func=lambda x: "Русский" if x == "ru" else "English",
+)
+render_sidebar_reference(locale)
+
 st.title(t("app_title", locale))
 
 models_dir = ROOT / "data" / "models" / "lgbm.pkl"
@@ -56,22 +65,65 @@ if st.button(t("calculate", locale), type="primary"):
     c2.metric(f"{fighter_b}", f"{pb:.1%}")
     c3.metric("Elo P(A)", f"{result['elo_prob_a']:.1%}")
 
+    market_a, market_b = None, None
     if use_odds and oa and ob:
-        ma, mb = predictor.implied_probs(oa, ob)
-        st.write(f"**{t('market_prob', locale)}:** {fighter_a} {ma:.1%} | {fighter_b} {mb:.1%}")
-        st.write(f"**{t('edge', locale)}:** {fighter_a} {pa - ma:+.1%} | {fighter_b} {pb - mb:+.1%}")
+        market_a, market_b = predictor.implied_probs(oa, ob)
+        st.write(
+            f"**{t('market_prob', locale)}:** {fighter_a} {market_a:.1%} | {fighter_b} {market_b:.1%}"
+        )
+        st.write(
+            f"**{t('edge', locale)}:** {fighter_a} {pa - market_a:+.1%} | {fighter_b} {pb - market_b:+.1%}"
+        )
 
     out_dir = ROOT / "outputs" / "fight_reports" / f"{fighter_a}_vs_{fighter_b}".replace(" ", "_")
     generate_fight_report(
         predictor, fighter_a, fighter_b, weight_class, is_title, rounds, oa, ob, out_dir, locale
     )
 
-    tab1, tab2 = st.tabs([t("tab_charts", locale), t("tab_probs", locale)])
+    shap_df = shap_contributions(predictor, result["feature_row"])
+
+    tab1, tab2, tab3 = st.tabs(
+        [t("tab_charts", locale), t("tab_probs", locale), t("tab_factors", locale)]
+    )
     with tab1:
+        chart_caps = {
+            "model_vs_market.png": (
+                "Модель vs рынок"
+                if locale == "ru"
+                else "Model vs market"
+            ),
+            "radar.png": (
+                "Радар преимуществ A"
+                if locale == "ru"
+                else "Radar — A profile"
+            ),
+        }
         for img in sorted(out_dir.glob("*.png")):
-            st.image(str(img), caption=img.name)
+            st.image(str(img), caption=chart_caps.get(img.name, img.name))
     with tab2:
         st.progress(pa, text=f"{fighter_a} {pa:.1%}")
         st.progress(pb, text=f"{fighter_b} {pb:.1%}")
+    with tab3:
+        shap_chart = shap_df.set_index("feature")[["shap"]]
+        st.bar_chart(shap_chart)
+
+    st.divider()
+    narrative_title = "Разбор прогноза" if locale == "ru" else "Prediction summary"
+    st.subheader(narrative_title)
+    narrative = build_prediction_narrative(
+        locale,
+        fighter_a,
+        fighter_b,
+        pa,
+        pb,
+        result["elo_prob_a"],
+        shap_df,
+        weight_class,
+        is_title,
+        rounds,
+        market_a=market_a,
+        market_b=market_b,
+    )
+    st.markdown(narrative)
 
 st.caption(t("disclaimer", locale))

@@ -67,10 +67,7 @@ def build_matchup_row(
         if r["fighter_b"] == fighter_b:
             elo_b = r["elo_b"]
 
-    fs_hist = fight_stats.merge(
-        fights[["fight_id", "method", "weight_class"]], on="fight_id"
-    )
-    fs_hist = fs_hist[fs_hist["fight_date"] < as_of]
+    fs_hist = fight_stats[fight_stats["fight_date"] < as_of]
     snaps = build_fighter_snapshots(fs_hist, hist)
 
     sa = _latest_snapshot(snaps, fighter_a, as_of)
@@ -82,8 +79,16 @@ def build_matchup_row(
     height_b = float(phys_b["height_cm"].iloc[-1]) if len(phys_b) else 175.0
     reach_a = float(phys_a["reach_cm"].iloc[-1]) if len(phys_a) else 180.0
     reach_b = float(phys_b["reach_cm"].iloc[-1]) if len(phys_b) else 180.0
-    age_a = float(sa.get("age", 30))
-    age_b = float(sb.get("age", 30))
+    def _fighter_age(snap: dict, phys: pd.DataFrame) -> float:
+        v = snap.get("age")
+        if v is not None and not (isinstance(v, float) and pd.isna(v)):
+            return float(v)
+        if len(phys):
+            return float(phys["age"].iloc[-1])
+        return 30.0
+
+    age_a = _fighter_age(sa, phys_a)
+    age_b = _fighter_age(sb, phys_b)
 
     row: dict = {
         "fighter_a": fighter_a,
@@ -99,7 +104,7 @@ def build_matchup_row(
         "diff_losses": sa["losses"] - sb["losses"],
         "diff_total_fights": sa["total_fights"] - sb["total_fights"],
         "diff_win_streak": sa["win_streak"] - sb["win_streak"],
-        "diff_win_rate_career": sa["win_rate_career"] - sb["win_rate_last5"],
+        "diff_win_rate_career": sa["win_rate_career"] - sb["win_rate_career"],
         "diff_win_rate_last5": sa["win_rate_last5"] - sb["win_rate_last5"],
         "diff_sig_str_land_per_min": sa["sig_str_land_per_min"] - sb["sig_str_land_per_min"],
         "diff_sig_str_acc": sa["sig_str_acc"] - sb["sig_str_acc"],
@@ -120,8 +125,6 @@ def build_matchup_row(
         "is_5_rounds": int(num_rounds >= 5),
         "weight_class_te": weight_class_te,
     }
-    # fix typo in win_rate_career diff
-    row["diff_win_rate_career"] = sa["win_rate_career"] - sb["win_rate_career"]
 
     out = pd.DataFrame([row])
     out["elo_a"] = elo_a

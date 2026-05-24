@@ -1,0 +1,11 @@
+cd "c:\Users\Владислав Местяшов\Desktop\predicts_machine"
+.\.venv\Scripts\activate
+
+# обновить историю completed fights и сразу переобучить модель
+python scripts\retrain.py --since-date 2021-03-21 --end-year 2026
+
+# если CSV уже свежие
+python scripts\retrain.py --skip-scrape
+
+# UI
+streamlit run app\streamlit_app.py

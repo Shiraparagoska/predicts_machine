@@ -30,15 +30,35 @@ def export_vertical(src: Path, dst: Path, caption: str = "") -> None:
     canvas.save(dst)
 
 
-def main() -> None:
-    src_dir = ROOT / "outputs" / "training"
-    dst_dir = ROOT / "outputs" / "video_vertical" / "training"
+def _export_tree(src_dir: Path, dst_dir: Path) -> int:
+    count = 0
     if not src_dir.exists():
-        print(f"No plots in {src_dir}. Run train_model.py first.")
-        return
+        return count
     for png in src_dir.glob("*.png"):
         export_vertical(png, dst_dir / png.name, caption=png.stem.replace("_", " "))
-    print(f"Exported to {dst_dir}")
+        count += 1
+    return count
+
+
+def main() -> None:
+    n_train = _export_tree(
+        ROOT / "outputs" / "training",
+        ROOT / "outputs" / "video_vertical" / "training",
+    )
+    n_fight = 0
+    fight_root = ROOT / "outputs" / "fight_reports"
+    if fight_root.exists():
+        for report_dir in fight_root.iterdir():
+            if not report_dir.is_dir():
+                continue
+            n_fight += _export_tree(
+                report_dir,
+                ROOT / "outputs" / "video_vertical" / "fights" / report_dir.name,
+            )
+    if n_train + n_fight == 0:
+        print("No PNGs found. Run train_model.py and/or generate fight reports in Streamlit.")
+        return
+    print(f"Exported {n_train} training + {n_fight} fight plot(s) to outputs/video_vertical/")
 
 
 if __name__ == "__main__":

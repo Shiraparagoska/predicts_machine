@@ -6,8 +6,8 @@ elo:
   k_factor: 32
 
 training:
-  walk_forward_val_years: [2021, 2022, 2023]
-  calibrate_on_year: 2022
+  walk_forward_val_years: [2022, 2023, 2024, 2025, 2026]
+  calibrate_on_year: 2024
 
 model:
   lgbm_params:
